@@ -47,4 +47,4 @@ scripts/         构建 / 验证脚本（kebab-case .ps1）
 
 ## 状态
 
-选题独立尽调完成（均衡 6.9）· **M0 进行中**：OCR 探针已建（合成基线 CER 0.086 / 2-gram 召回 0.911）· **Steam 760 解析实测通过**（本机 3 张截图/2 游戏）· 待真实游戏截图 OCR 命中率定 Go/No-Go。
+选题独立尽调完成（均衡 6.9）· **M0 完成**（Steam 760 解析实测通过 + OCR 合成基线 CER 0.086 / 召回 0.911）· **M1 完成**：Steam 扫描 + 封面相册（`scripts\build-gallery.ps1` → `gallery\index.html`，本机实测 3 张 / 2 游戏）· 真实游戏 OCR 命中率待验（M2）。

@@ -14,6 +14,10 @@ scratch/
 # 探针生成的合成样本（可用 scripts/make-synthetic-samples.py 重生成）
 /assets/samples/synthetic/
 
+# M1 相册生成物（可用 scripts/build-gallery.ps1 重生成）
+/gallery/
+/data/
+
 # Python 缓存
 __pycache__/
 *.pyc
