@@ -318,10 +318,16 @@ def build(install, out, thumb_width, do_ocr, langs, extra_dirs, sgdb_key, sgdb_p
              ".card em{display:block;padding:0 8px 8px;font-size:11px;color:#7f8894;font-style:normal;"
              "white-space:nowrap;overflow:hidden;text-overflow:ellipsis}"
              ".badge{position:absolute;top:6px;right:6px;background:#000a;color:#fff;font-size:11px;padding:2px 6px;border-radius:4px}"
+             ".fbtn{margin-left:8px;padding:6px 10px;border-radius:6px;border:1px solid #333;"
+             "background:#1e2229;color:#bbb;cursor:pointer}.fbtn.on{background:#2b6cb0;color:#fff}"
+             ".card video{width:100%;display:block;background:#000}"
              "#empty{display:none;padding:24px;color:#888}</style></head><body>",
              '<h1>GameShot Vault · 相册 &nbsp;<small>%d 图 · %d 视频 · %d 组</small></h1>'
              % (len(rows) - nvid, nvid, len(groups)),
-             '<div id="bar"><input id="q" placeholder="搜台词 / 游戏名 / 来源…" autocomplete="off"></div>',
+             '<div id="bar"><input id="q" placeholder="搜台词 / 游戏名 / 来源…" autocomplete="off">'
+             '<button class="fbtn" data-f="all">全部</button>'
+             '<button class="fbtn" data-f="image">仅图片</button>'
+             '<button class="fbtn" data-f="video">仅视频</button></div>',
              '<div id="empty">无匹配结果</div>']
 
     for game, its in sorted(groups.items(), key=lambda kv: (-len(kv[1]), kv[0])):
@@ -339,25 +345,34 @@ def build(install, out, thumb_width, do_ocr, langs, extra_dirs, sgdb_key, sgdb_p
                      % (covimg, esc(game), len(its)))
         for r in sorted(its, key=lambda x: -x["mtime"]):
             ts = datetime.datetime.fromtimestamp(r["mtime"]).strftime("%Y-%m-%d %H:%M")
-            if r["kind"] == "video":
-                src = r["thumb"] if r["thumb"] else VID_PLACEHOLDER
-                label = "▶ 视频"
-            else:
-                src = r["thumb"] if r["thumb"] else to_uri(r["path"])
-                label = ""
             data_q = esc((r["game"] + " " + r["source"] + " " + r["ocr"] + " " + r["kind"]).lower())
             snip = esc(r["ocr"][:40]) if r["ocr"] else ""
-            badge = '<span class="badge">视频</span>' if r["kind"] == "video" else ""
-            parts.append('<a class="card" data-q="%s" href="%s" target="_blank">'
-                         '<img loading="lazy" src="%s" alt="">%s'
-                         '<span>%s %s · %s</span><em>%s</em></a>'
-                         % (data_q, to_uri(r["path"]), src, badge, label, esc(r["source"]), ts, snip))
+            if r["kind"] == "video":
+                poster = r["thumb"] if r["thumb"] else VID_PLACEHOLDER
+                parts.append('<div class="card" data-q="%s" data-kind="video">'
+                             '<video controls preload="metadata" poster="%s" src="%s"></video>'
+                             '<span>▶ 视频 · %s · %s</span><em>%s</em></div>'
+                             % (data_q, poster, to_uri(r["path"]), esc(r["source"]), ts, snip))
+            else:
+                src = r["thumb"] if r["thumb"] else to_uri(r["path"])
+                parts.append('<a class="card" data-q="%s" data-kind="image" href="%s" target="_blank">'
+                             '<img loading="lazy" src="%s" alt="">'
+                             '<span>%s · %s</span><em>%s</em></a>'
+                             % (data_q, to_uri(r["path"]), src, esc(r["source"]), ts, snip))
         parts.append("</div>")
 
-    parts.append("<script>const q=document.getElementById('q'),em=document.getElementById('empty');"
-                 "q.addEventListener('input',()=>{const v=q.value.trim().toLowerCase();let n=0;"
-                 "document.querySelectorAll('.card').forEach(c=>{const hit=!v||(c.dataset.q||'').includes(v);"
-                 "c.style.display=hit?'':'none';if(hit)n++;});em.style.display=n?'none':'block';});</script>")
+    parts.append("<script>let f='all';const q=document.getElementById('q'),em=document.getElementById('empty');"
+                 "function apply(){const v=q.value.trim().toLowerCase();let n=0;"
+                 "document.querySelectorAll('.card').forEach(c=>{"
+                 "const okKind=(f==='all')||(c.dataset.kind===f);"
+                 "const okQ=!v||(c.dataset.q||'').includes(v);"
+                 "const hit=okKind&&okQ;c.style.display=hit?'':'none';if(hit)n++;});"
+                 "em.style.display=n?'none':'block';}"
+                 "q.addEventListener('input',apply);"
+                 "document.querySelectorAll('.fbtn').forEach(b=>b.addEventListener('click',()=>{"
+                 "f=b.dataset.f;document.querySelectorAll('.fbtn').forEach(x=>x.classList.remove('on'));"
+                 "b.classList.add('on');apply();}));"
+                 "apply();</script>")
     parts.append("</body></html>")
 
     with open(os.path.join(out, "index.html"), "w", encoding="utf-8") as fp:

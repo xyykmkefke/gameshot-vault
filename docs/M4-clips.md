@@ -11,7 +11,7 @@
   - NVIDIA：`Videos\NVIDIA`、`Pictures\NVIDIA`。
   - 自定义：`--extra-dir`（递归，图片+视频）。
 - **视频封面**：用 **ffmpeg** 抽第 1 秒一帧生成缩略图（`-ss 1 -frames:v 1 -vf scale=400:-1`）；无 ffmpeg 时用内联 SVG ▶ 占位。
-- **展示**：视频卡片右上「视频」徽标 + 封面，点击新标签直接用系统播放器打开。
+- **展示**：视频卡片为**页内内嵌播放器**（`<video controls poster>`，点击即可播放，`preload=metadata` 轻量）；相册顶部提供「全部 / 仅图片 / 仅视频」筛选（与搜索叠加生效）。
 - **OCR**：只对图片；视频跳过。
 - **索引**：表改名 `media(kind, source, appid, game, path, mtime, thumb, ocr_text)`，`kind` 区分 image/video。
 
