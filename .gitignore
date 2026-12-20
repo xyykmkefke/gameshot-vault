@@ -11,6 +11,13 @@ src-tauri/target/
 scratch/
 *.db-journal
 
+# 探针生成的合成样本（可用 scripts/make-synthetic-samples.py 重生成）
+/assets/samples/synthetic/
+
+# Python 缓存
+__pycache__/
+*.pyc
+
 # 环境变量
 .env
 .env.local

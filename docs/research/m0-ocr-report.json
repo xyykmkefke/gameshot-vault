@@ -1,0 +1,164 @@
+{
+  "langs": [
+    "zh-Hans-CN",
+    "ja"
+  ],
+  "per_category": {
+    "cn_dark": {
+      "n": 4,
+      "avg_cer": 0.0,
+      "avg_recall2": 1.0
+    },
+    "cn_stroke": {
+      "n": 4,
+      "avg_cer": 0.0,
+      "avg_recall2": 1.0
+    },
+    "en_outline": {
+      "n": 4,
+      "avg_cer": 0.0,
+      "avg_recall2": 1.0
+    },
+    "en_style": {
+      "n": 4,
+      "avg_cer": 0.344,
+      "avg_recall2": 0.643
+    }
+  },
+  "overall": {
+    "n": 16,
+    "avg_cer": 0.086,
+    "avg_recall2": 0.911,
+    "pass_rate_recall_ge_0_9": 0.875
+  },
+  "rows": [
+    {
+      "image": "cn_dark_0.png",
+      "category": "cn_dark",
+      "cer": 0.0,
+      "recall2": 1.0,
+      "sec": 1.047,
+      "ocr": "前 方 高 能 反 应 ， 注 意 闪 避 || 前 方 高 能 反 , 注 意 囚 避"
+    },
+    {
+      "image": "cn_dark_1.png",
+      "category": "cn_dark",
+      "cer": 0.0,
+      "recall2": 1.0,
+      "sec": 0.074,
+      "ocr": "任 务 目 标 已 更 新 ， 前 往 安 全 屋 || 任 勞 目 已 更 新 , 前 往 安 全 屋"
+    },
+    {
+      "image": "cn_dark_2.png",
+      "category": "cn_dark",
+      "cer": 0.0,
+      "recall2": 1.0,
+      "sec": 0.075,
+      "ocr": "这 把 武 器 伤 害 很 高 但 后 坐 力 大 || 速 把 武 器 イ 方 害 很 高 但 后 坐 カ 大"
+    },
+    {
+      "image": "cn_dark_3.png",
+      "category": "cn_dark",
+      "cer": 0.0,
+      "recall2": 1.0,
+      "sec": 0.07,
+      "ocr": "你 已 进 入 敌 方 控 制 区 域 || イ 尓 已 迸 入 故 方 控 制 区 域"
+    },
+    {
+      "image": "cn_stroke_0.png",
+      "category": "cn_stroke",
+      "cer": 0.0,
+      "recall2": 1.0,
+      "sec": 0.074,
+      "ocr": "Boss 战 即 将 开 始 ， 请 做 好 准 备 || Boss 覘 即 将 廾 始 , 清 做 好 准 各"
+    },
+    {
+      "image": "cn_stroke_1.png",
+      "category": "cn_stroke",
+      "cer": 0.0,
+      "recall2": 1.0,
+      "sec": 0.07,
+      "ocr": "弹 药 不 足 ， 请 及 时 补 充 || 弾 葯 不 足 , 清 及 吋 ネ ト 充"
+    },
+    {
+      "image": "cn_stroke_2.png",
+      "category": "cn_stroke",
+      "cer": 0.0,
+      "recall2": 1.0,
+      "sec": 0.093,
+      "ocr": "你 获 得 了 一 件 传 奇 装 备 || 休 荻 得 了 一 件 奇 装 各"
+    },
+    {
+      "image": "cn_stroke_3.png",
+      "category": "cn_stroke",
+      "cer": 0.0,
+      "recall2": 1.0,
+      "sec": 0.07,
+      "ocr": "生 命 值 过 低 ， 立 即 治 疗 || 生 命 値 逆 低 , 立 即 治 疔"
+    },
+    {
+      "image": "en_outline_0.png",
+      "category": "en_outline",
+      "cer": 0.0,
+      "recall2": 1.0,
+      "sec": 0.086,
+      "ocr": "Mission failed, retry the checkpoint || Mission failed, retry the checkpoint"
+    },
+    {
+      "image": "en_outline_1.png",
+      "category": "en_outline",
+      "cer": 0.0,
+      "recall2": 1.0,
+      "sec": 0.072,
+      "ocr": "LOW ammo, reload n OW || LOW ammo, reload now"
+    },
+    {
+      "image": "en_outline_2.png",
+      "category": "en_outline",
+      "cer": 0.0,
+      "recall2": 1.0,
+      "sec": 0.078,
+      "ocr": "You found a legendary weapon || You found a legendary weapon"
+    },
+    {
+      "image": "en_outline_3.png",
+      "category": "en_outline",
+      "cer": 0.0,
+      "recall2": 1.0,
+      "sec": 0.086,
+      "ocr": "Enemy approaching from the north || Enemy approaching from the north"
+    },
+    {
+      "image": "en_style_0.png",
+      "category": "en_style",
+      "cer": 0.0,
+      "recall2": 1.0,
+      "sec": 0.066,
+      "ocr": "韩 删 《 BOSS || FINALBOSS"
+    },
+    {
+      "image": "en_style_1.png",
+      "category": "en_style",
+      "cer": 0.375,
+      "recall2": 0.571,
+      "sec": 0.07,
+      "ocr": "GAME || GAME ① R"
+    },
+    {
+      "image": "en_style_2.png",
+      "category": "en_style",
+      "cer": 1.0,
+      "recall2": 0.0,
+      "sec": 0.064,
+      "ocr": ""
+    },
+    {
+      "image": "en_style_3.png",
+      "category": "en_style",
+      "cer": 0.0,
+      "recall2": 1.0,
+      "sec": 0.068,
+      "ocr": "CRITICAL 仃 || CRITICAL HIT"
+    }
+  ]
+}
