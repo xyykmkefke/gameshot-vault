@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""GameShot Vault · M4 引擎。
+"""GameShot Vault · M5 引擎。
 
-build：扫描 Steam + Xbox Game Bar + NVIDIA + 自定义目录的**截图与视频(Clips)** ->
-       关联游戏/来源 ->（图片可选 OCR）-> ffmpeg 视频抽帧做封面 -> SQLite -> 静态相册(HTML)
+build：扫描 Steam + Xbox Game Bar + NVIDIA + 自定义目录的截图与视频(Clips) ->
+       关联游戏/来源 ->（图片可选 OCR）-> 视频 ffmpeg 抽帧 ->
+       封面（SteamGridDB 有 key 则用，否则 Steam CDN header）-> SQLite -> 静态相册(HTML)
 find ：按关键词搜索媒体
 用法:
   python src/gameshot.py --out gallery --ocr
-  python src/gameshot.py --out gallery --ocr --extra-dir D:/MyShots
+  python src/gameshot.py --out gallery --ocr --sgdb-key <KEY> --sgdb-proxy http://127.0.0.1:7897
   python src/gameshot.py --find 台词
 """
 import argparse
@@ -15,12 +16,15 @@ import asyncio
 import datetime
 import glob
 import hashlib
+import json
 import os
 import re
 import shutil
 import sqlite3
 import subprocess
 import sys
+import urllib.parse
+import urllib.request
 from collections import defaultdict
 
 from PIL import Image
@@ -61,6 +65,37 @@ def video_poster(video, outjpg, ffmpeg):
         return os.path.exists(outjpg)
     except Exception:
         return False
+
+
+def sgdb_cover(game, api_key, proxy, cache):
+    """SteamGridDB 封面（600x900 grid）。无 key 返回 None，由调用方回退 Steam header。"""
+    if not api_key:
+        return None
+    if game in cache:
+        return cache[game]
+    url = None
+    try:
+        handlers = []
+        if proxy:
+            handlers.append(urllib.request.ProxyHandler({"http": proxy, "https": proxy}))
+        opener = urllib.request.build_opener(*handlers)
+        headers = {"Authorization": "Bearer " + api_key, "User-Agent": "GameShotVault/0.1"}
+        q = urllib.parse.quote(game)
+        req = urllib.request.Request(
+            "https://www.steamgriddb.com/api/v2/search/autocomplete/" + q, headers=headers)
+        data = json.loads(opener.open(req, timeout=10).read())
+        if data.get("success") and data.get("data"):
+            gid = data["data"][0]["id"]
+            req2 = urllib.request.Request(
+                "https://www.steamgriddb.com/api/v2/grids/game/%d?dimensions=600x900" % gid,
+                headers=headers)
+            data2 = json.loads(opener.open(req2, timeout=10).read())
+            if data2.get("success") and data2.get("data"):
+                url = data2["data"][0]["url"]
+    except Exception:
+        url = None
+    cache[game] = url
+    return url
 
 
 # ---------------- Steam ----------------
@@ -108,7 +143,6 @@ def app_names(libs):
 
 
 def steam_media(install, names):
-    """Steam 截图(screenshots) + 录像(clips / gamerecordings)。"""
     items = []
     ud = os.path.join(install, "userdata")
     if not os.path.isdir(ud):
@@ -128,7 +162,6 @@ def steam_media(install, names):
                             if f.lower().endswith(MEDIA_EXT) and os.path.isfile(f):
                                 items.append({"source": "Steam", "appid": appid,
                                               "game": game_of(appid), "path": f})
-        # Steam 新版游戏录制（gamerecordings）
         gr = os.path.join(ud, acct, "gamerecordings")
         if os.path.isdir(gr):
             for f in glob.glob(os.path.join(gr, "**", "*"), recursive=True):
@@ -201,7 +234,7 @@ async def _ocr_all(paths, langs):
 
 
 # ---------------- build ----------------
-def build(install, out, thumb_width, do_ocr, langs, extra_dirs):
+def build(install, out, thumb_width, do_ocr, langs, extra_dirs, sgdb_key, sgdb_proxy):
     items = collect_sources(install, extra_dirs)
     ffmpeg = find_ffmpeg()
 
@@ -262,6 +295,9 @@ def build(install, out, thumb_width, do_ocr, langs, extra_dirs):
     for r in rows:
         groups[r["game"]].append(r)
 
+    sgdb_cache = {}
+    sgdb_used = 0
+
     def esc(s):
         return (s.replace("&", "&amp;").replace("<", "&lt;")
                 .replace(">", "&gt;").replace('"', "&quot;"))
@@ -274,7 +310,7 @@ def build(install, out, thumb_width, do_ocr, langs, extra_dirs):
              "#bar{padding:0 24px 8px}#q{padding:8px 12px;width:min(420px,80%);border-radius:6px;"
              "border:1px solid #333;background:#1e2229;color:#eee;font-size:14px}"
              ".ghead{display:flex;align-items:center;gap:12px;margin:20px 24px 8px}"
-             ".ghead img.cover{height:44px;border-radius:4px}"
+             ".ghead img.cover{height:60px;border-radius:4px}"
              ".ghead h2{font-size:15px;color:#9ecbff;margin:0}"
              ".grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;padding:0 24px}"
              ".card{background:#1e2229;border-radius:8px;overflow:hidden;text-decoration:none;color:#cfd3da;display:block;position:relative}"
@@ -283,19 +319,22 @@ def build(install, out, thumb_width, do_ocr, langs, extra_dirs):
              "white-space:nowrap;overflow:hidden;text-overflow:ellipsis}"
              ".badge{position:absolute;top:6px;right:6px;background:#000a;color:#fff;font-size:11px;padding:2px 6px;border-radius:4px}"
              "#empty{display:none;padding:24px;color:#888}</style></head><body>",
-             '<h1>GameShot Vault · 相册 &nbsp;<small>%d 张图 · %d 段视频 · %d 组</small></h1>'
+             '<h1>GameShot Vault · 相册 &nbsp;<small>%d 图 · %d 视频 · %d 组</small></h1>'
              % (len(rows) - nvid, nvid, len(groups)),
              '<div id="bar"><input id="q" placeholder="搜台词 / 游戏名 / 来源…" autocomplete="off"></div>',
              '<div id="empty">无匹配结果</div>']
 
     for game, its in sorted(groups.items(), key=lambda kv: (-len(kv[1]), kv[0])):
-        cover = ""
-        for r in its:
-            if r["appid"] and r["appid"] != "0":
-                cover = STEAM_HEADER.format(r["appid"])
-                break
+        appid = next((r["appid"] for r in its if r["appid"] and r["appid"] != "0"), None)
+        cover = None
+        if appid:
+            cover = sgdb_cover(game, sgdb_key, sgdb_proxy, sgdb_cache)
+            if cover:
+                sgdb_used += 1
+            else:
+                cover = STEAM_HEADER.format(appid)
         covimg = ('<img class="cover" src="%s" alt="" onerror="this.style.display=\'none\'">'
-                  % cover) if cover else ""
+                  % esc(cover)) if cover else ""
         parts.append('<div class="ghead">%s<h2>%s <small>(%d)</small></h2></div><div class="grid">'
                      % (covimg, esc(game), len(its)))
         for r in sorted(its, key=lambda x: -x["mtime"]):
@@ -327,9 +366,9 @@ def build(install, out, thumb_width, do_ocr, langs, extra_dirs):
     srcs = defaultdict(int)
     for r in rows:
         srcs[r["source"]] += 1
-    print("ok: %d 图 / %d 视频 / %d 组 (OCR=%s, ffmpeg=%s) 来源=%s -> %s"
+    print("ok: %d 图 / %d 视频 / %d 组 (OCR=%s, ffmpeg=%s, sgdb封面=%d) 来源=%s -> %s"
           % (len(rows) - nvid, nvid, len(groups), "on" if do_ocr else "off",
-             "yes" if ffmpeg else "no", dict(srcs), os.path.join(out, "index.html")))
+             "yes" if ffmpeg else "no", sgdb_used, dict(srcs), os.path.join(out, "index.html")))
     print("DB:", dbp)
 
 
@@ -361,6 +400,8 @@ def main():
     ap.add_argument("--ocr", action="store_true")
     ap.add_argument("--langs", default="zh-Hans-CN,ja")
     ap.add_argument("--extra-dir", action="append", default=[])
+    ap.add_argument("--sgdb-key", default=os.environ.get("STEAMGRIDDB_API_KEY", ""))
+    ap.add_argument("--sgdb-proxy", default=os.environ.get("SGDB_PROXY", ""))
     ap.add_argument("--find", default="")
     args = ap.parse_args()
 
@@ -370,7 +411,8 @@ def main():
 
     install = args.install or steam_install()
     langs = [x.strip() for x in args.langs.split(",") if x.strip()]
-    build(install, args.out, args.thumb_width, args.ocr, langs, args.extra_dir)
+    build(install, args.out, args.thumb_width, args.ocr, langs,
+          args.extra_dir, args.sgdb_key, args.sgdb_proxy)
 
 
 if __name__ == "__main__":

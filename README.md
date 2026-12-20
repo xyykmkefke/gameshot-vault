@@ -47,4 +47,4 @@ scripts/         构建 / 验证脚本（kebab-case .ps1）
 
 ## 状态
 
-选题独立尽调完成（均衡 6.9）· **M0 完成**（Steam 760 解析实测通过 + OCR 合成基线 CER 0.086 / 召回 0.911）· **M1 完成**：Steam 扫描 + 封面相册（`scripts\build-gallery.ps1` → `gallery\index.html`，本机实测 3 张 / 2 游戏）· 真实游戏 OCR 命中率待验（M2）。
+选题独立尽调完成（均衡 6.9）· **M0–M5 完成**：多来源(截图+录像)扫描 → OCR 索引 → 封面相册(SteamGridDB 或 Steam CDN header) → 相册内按台词搜 → pywebview 桌面外壳 → PyInstaller 单 exe（35.7MB）。真实游戏花体字 OCR 命中率仍待真实样本量化（`scripts\ocr-probe.ps1 -RealDir`）。
