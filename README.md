@@ -48,3 +48,15 @@ scripts/         构建 / 验证脚本（kebab-case .ps1）
 ## 状态
 
 选题独立尽调完成（均衡 6.9）· **M0–M5 完成**：多来源(截图+录像)扫描 → OCR 索引 → 封面相册(SteamGridDB 或 Steam CDN header) → 相册内按台词搜 → pywebview 桌面外壳 → PyInstaller 单 exe（35.7MB）。真实游戏花体字 OCR 命中率仍待真实样本量化（`scripts\ocr-probe.ps1 -RealDir`）。
+## 快速开始
+
+```bash
+powershell -File scripts\build-gallery.ps1 -Ocr   # 扫描+OCR+生成相册 gallery\index.html
+powershell -File scripts\run-gameshot.ps1          # 桌面外壳（需 pip install pywebview）
+powershell -File scripts\package.ps1               # 打包单 exe（PyInstaller）
+```
+
+## 发布
+
+- **v0.1.0**：https://github.com/xyykmkefke/gameshot-vault/releases/tag/v0.1.0 （附 `gameshot-vault.exe`）
+- 打 tag 后由 `.github/workflows/release.yml` 自动打包并上传 exe。
