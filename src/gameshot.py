@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""GameShot Vault · M3 引擎。
+"""GameShot Vault · M4 引擎。
 
-build：扫描 Steam + Xbox Game Bar + NVIDIA + 自定义目录截图 -> 关联游戏/来源 ->
-       （可选）WinRT OCR -> SQLite -> 静态封面相册(HTML，Steam 游戏用 CDN 封面，带前端搜索)
-find ：按关键词搜索截图
+build：扫描 Steam + Xbox Game Bar + NVIDIA + 自定义目录的**截图与视频(Clips)** ->
+       关联游戏/来源 ->（图片可选 OCR）-> ffmpeg 视频抽帧做封面 -> SQLite -> 静态相册(HTML)
+find ：按关键词搜索媒体
 用法:
   python src/gameshot.py --out gallery --ocr
   python src/gameshot.py --out gallery --ocr --extra-dir D:/MyShots
@@ -17,17 +17,53 @@ import glob
 import hashlib
 import os
 import re
+import shutil
 import sqlite3
+import subprocess
 import sys
 from collections import defaultdict
 
 from PIL import Image
 
 IMG_EXT = (".jpg", ".jpeg", ".png", ".bmp")
+VIDEO_EXT = (".mp4", ".webm", ".mov", ".mkv", ".avi")
+MEDIA_EXT = IMG_EXT + VIDEO_EXT
 STEAM_HEADER = "https://cdn.cloudflare.steamstatic.com/steam/apps/{}/header.jpg"
+VID_PLACEHOLDER = ("data:image/svg+xml;utf8,"
+                   "<svg xmlns='http://www.w3.org/2000/svg' width='400' height='225'>"
+                   "<rect width='100%25' height='100%25' fill='%23222a33'/>"
+                   "<text x='50%25' y='50%25' fill='%237f8894' font-size='48' "
+                   "text-anchor='middle' dominant-baseline='middle'>&#9654;</text></svg>")
 
 
-# ---------------- Steam 定位与解析 ----------------
+def kind_of(path):
+    return "video" if path.lower().endswith(VIDEO_EXT) else "image"
+
+
+def find_ffmpeg():
+    p = os.environ.get("FFMPEG") or shutil.which("ffmpeg")
+    if p and os.path.exists(p):
+        return p
+    for cand in (r"E:\tools\ffmpeg\bin\ffmpeg.exe", r"C:\ffmpeg\bin\ffmpeg.exe"):
+        if os.path.exists(cand):
+            return cand
+    return None
+
+
+def video_poster(video, outjpg, ffmpeg):
+    if not ffmpeg:
+        return False
+    try:
+        subprocess.run(
+            [ffmpeg, "-y", "-ss", "1", "-i", video, "-frames:v", "1",
+             "-vf", "scale=400:-1", outjpg],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=25)
+        return os.path.exists(outjpg)
+    except Exception:
+        return False
+
+
+# ---------------- Steam ----------------
 def steam_install():
     try:
         import winreg
@@ -71,41 +107,51 @@ def app_names(libs):
     return names
 
 
-def steam_screenshots(install):
-    out = []
+def steam_media(install, names):
+    """Steam 截图(screenshots) + 录像(clips / gamerecordings)。"""
+    items = []
     ud = os.path.join(install, "userdata")
     if not os.path.isdir(ud):
-        return out
+        return items
+
+    def game_of(appid):
+        return names.get(appid, "App " + appid)
+
     for acct in os.listdir(ud):
         remote = os.path.join(ud, acct, "760", "remote")
-        if not os.path.isdir(remote):
-            continue
-        for appid in os.listdir(remote):
-            ss = os.path.join(remote, appid, "screenshots")
-            if not os.path.isdir(ss):
-                continue
-            for f in glob.glob(os.path.join(ss, "*")):
-                if f.lower().endswith(IMG_EXT) and os.path.isfile(f):
-                    out.append((appid, f))
-    return out
+        if os.path.isdir(remote):
+            for appid in os.listdir(remote):
+                for sub in ("screenshots", "clips"):
+                    d = os.path.join(remote, appid, sub)
+                    if os.path.isdir(d):
+                        for f in glob.glob(os.path.join(d, "*")):
+                            if f.lower().endswith(MEDIA_EXT) and os.path.isfile(f):
+                                items.append({"source": "Steam", "appid": appid,
+                                              "game": game_of(appid), "path": f})
+        # Steam 新版游戏录制（gamerecordings）
+        gr = os.path.join(ud, acct, "gamerecordings")
+        if os.path.isdir(gr):
+            for f in glob.glob(os.path.join(gr, "**", "*"), recursive=True):
+                if f.lower().endswith(VIDEO_EXT) and os.path.isfile(f):
+                    m = re.search(r"[\\/](\d{3,})[\\/]", f)
+                    appid = m.group(1) if m else "0"
+                    items.append({"source": "Steam", "appid": appid,
+                                  "game": game_of(appid), "path": f})
+    return items
 
 
-# ---------------- 多来源收集 ----------------
 def add_dir(items, d, source):
     if not d or not os.path.isdir(d):
         return
     for f in glob.glob(os.path.join(d, "**", "*"), recursive=True):
-        if f.lower().endswith(IMG_EXT) and os.path.isfile(f):
+        if f.lower().endswith(MEDIA_EXT) and os.path.isfile(f):
             items.append({"source": source, "appid": None, "game": source, "path": f})
 
 
 def collect_sources(install, extra_dirs):
     items = []
     if install and os.path.isdir(install):
-        names = app_names(libraries(install))
-        for appid, path in steam_screenshots(install):
-            items.append({"source": "Steam", "appid": appid,
-                          "game": names.get(appid, "App " + appid), "path": path})
+        items += steam_media(install, app_names(libraries(install)))
     up = os.path.expanduser("~")
     add_dir(items, os.path.join(up, "Videos", "Captures"), "Xbox Game Bar")
     add_dir(items, os.path.join(up, "Videos", "NVIDIA"), "NVIDIA")
@@ -123,7 +169,7 @@ def to_uri(path):
     return "file://" + p
 
 
-# ---------------- OCR ----------------
+# ---------------- OCR（仅图片） ----------------
 async def _ocr_one(path, langs):
     from winsdk.windows.media.ocr import OcrEngine
     from winsdk.windows.globalization import Language
@@ -157,12 +203,14 @@ async def _ocr_all(paths, langs):
 # ---------------- build ----------------
 def build(install, out, thumb_width, do_ocr, langs, extra_dirs):
     items = collect_sources(install, extra_dirs)
+    ffmpeg = find_ffmpeg()
 
+    imgs = [it["path"] for it in items if kind_of(it["path"]) == "image"]
     ocr_map = {}
-    if do_ocr and items:
+    if do_ocr and imgs:
         try:
             import winsdk  # noqa: F401
-            ocr_map = asyncio.run(_ocr_all([it["path"] for it in items], langs))
+            ocr_map = asyncio.run(_ocr_all(imgs, langs))
         except Exception as e:
             print("OCR 跳过（winsdk 不可用）:", e)
 
@@ -174,33 +222,39 @@ def build(install, out, thumb_width, do_ocr, langs, extra_dirs):
     conn = sqlite3.connect(dbp)
     cur = conn.cursor()
     cur.execute(
-        "CREATE TABLE screenshots(id INTEGER PRIMARY KEY, source TEXT, appid TEXT, "
+        "CREATE TABLE media(id INTEGER PRIMARY KEY, kind TEXT, source TEXT, appid TEXT, "
         "game TEXT, path TEXT, mtime REAL, thumb TEXT, ocr_text TEXT)"
     )
 
     rows = []
     for it in items:
         path = it["path"]
+        kind = kind_of(path)
         mtime = os.path.getmtime(path)
         h = hashlib.md5(path.encode("utf-8")).hexdigest()[:16]
         thumb = ""
-        try:
-            im = Image.open(path).convert("RGB")
-            w, hh = im.size
-            if w > thumb_width:
-                im = im.resize((thumb_width, int(hh * thumb_width / w)))
-            im.save(os.path.join(out, "thumbs", h + ".jpg"), "JPEG", quality=82)
-            thumb = "thumbs/" + h + ".jpg"
-        except Exception:
-            pass
-        ocr_text = ocr_map.get(path, "")
+        if kind == "image":
+            try:
+                im = Image.open(path).convert("RGB")
+                w, hh = im.size
+                if w > thumb_width:
+                    im = im.resize((thumb_width, int(hh * thumb_width / w)))
+                im.save(os.path.join(out, "thumbs", h + ".jpg"), "JPEG", quality=82)
+                thumb = "thumbs/" + h + ".jpg"
+            except Exception:
+                pass
+        else:
+            if video_poster(path, os.path.join(out, "thumbs", h + ".jpg"), ffmpeg):
+                thumb = "thumbs/" + h + ".jpg"
+        ocr_text = ocr_map.get(path, "") if kind == "image" else ""
         cur.execute(
-            "INSERT INTO screenshots(source,appid,game,path,mtime,thumb,ocr_text) "
-            "VALUES(?,?,?,?,?,?,?)",
-            (it["source"], it["appid"], it["game"], path, mtime, thumb, ocr_text),
+            "INSERT INTO media(kind,source,appid,game,path,mtime,thumb,ocr_text) "
+            "VALUES(?,?,?,?,?,?,?,?)",
+            (kind, it["source"], it["appid"], it["game"], path, mtime, thumb, ocr_text),
         )
-        rows.append({"source": it["source"], "appid": it["appid"], "game": it["game"],
-                     "path": path, "mtime": mtime, "thumb": thumb, "ocr": ocr_text})
+        rows.append({"kind": kind, "source": it["source"], "appid": it["appid"],
+                     "game": it["game"], "path": path, "mtime": mtime,
+                     "thumb": thumb, "ocr": ocr_text})
     conn.commit()
     conn.close()
 
@@ -212,6 +266,7 @@ def build(install, out, thumb_width, do_ocr, langs, extra_dirs):
         return (s.replace("&", "&amp;").replace("<", "&lt;")
                 .replace(">", "&gt;").replace('"', "&quot;"))
 
+    nvid = sum(1 for r in rows if r["kind"] == "video")
     parts = ['<!doctype html><html lang="zh"><head><meta charset="utf-8">',
              "<title>GameShot Vault</title>",
              "<style>body{font-family:system-ui,'Segoe UI',Arial;margin:0;background:#14161a;color:#e8e8e8}"
@@ -222,20 +277,21 @@ def build(install, out, thumb_width, do_ocr, langs, extra_dirs):
              ".ghead img.cover{height:44px;border-radius:4px}"
              ".ghead h2{font-size:15px;color:#9ecbff;margin:0}"
              ".grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;padding:0 24px}"
-             ".card{background:#1e2229;border-radius:8px;overflow:hidden;text-decoration:none;color:#cfd3da;display:block}"
+             ".card{background:#1e2229;border-radius:8px;overflow:hidden;text-decoration:none;color:#cfd3da;display:block;position:relative}"
              ".card img{width:100%;display:block}.card span{display:block;padding:6px 8px;font-size:12px;color:#9aa3af}"
              ".card em{display:block;padding:0 8px 8px;font-size:11px;color:#7f8894;font-style:normal;"
              "white-space:nowrap;overflow:hidden;text-overflow:ellipsis}"
+             ".badge{position:absolute;top:6px;right:6px;background:#000a;color:#fff;font-size:11px;padding:2px 6px;border-radius:4px}"
              "#empty{display:none;padding:24px;color:#888}</style></head><body>",
-             '<h1>GameShot Vault · 相册 &nbsp;<small>%d 张 · %d 组</small></h1>'
-             % (len(rows), len(groups)),
-             '<div id="bar"><input id="q" placeholder="搜台词 / 游戏名 / OCR 文本…" autocomplete="off"></div>',
+             '<h1>GameShot Vault · 相册 &nbsp;<small>%d 张图 · %d 段视频 · %d 组</small></h1>'
+             % (len(rows) - nvid, nvid, len(groups)),
+             '<div id="bar"><input id="q" placeholder="搜台词 / 游戏名 / 来源…" autocomplete="off"></div>',
              '<div id="empty">无匹配结果</div>']
 
     for game, its in sorted(groups.items(), key=lambda kv: (-len(kv[1]), kv[0])):
         cover = ""
         for r in its:
-            if r["appid"]:
+            if r["appid"] and r["appid"] != "0":
                 cover = STEAM_HEADER.format(r["appid"])
                 break
         covimg = ('<img class="cover" src="%s" alt="" onerror="this.style.display=\'none\'">'
@@ -244,12 +300,19 @@ def build(install, out, thumb_width, do_ocr, langs, extra_dirs):
                      % (covimg, esc(game), len(its)))
         for r in sorted(its, key=lambda x: -x["mtime"]):
             ts = datetime.datetime.fromtimestamp(r["mtime"]).strftime("%Y-%m-%d %H:%M")
-            src = r["thumb"] if r["thumb"] else to_uri(r["path"])
-            data_q = esc((r["game"] + " " + r["source"] + " " + r["ocr"]).lower())
+            if r["kind"] == "video":
+                src = r["thumb"] if r["thumb"] else VID_PLACEHOLDER
+                label = "▶ 视频"
+            else:
+                src = r["thumb"] if r["thumb"] else to_uri(r["path"])
+                label = ""
+            data_q = esc((r["game"] + " " + r["source"] + " " + r["ocr"] + " " + r["kind"]).lower())
             snip = esc(r["ocr"][:40]) if r["ocr"] else ""
+            badge = '<span class="badge">视频</span>' if r["kind"] == "video" else ""
             parts.append('<a class="card" data-q="%s" href="%s" target="_blank">'
-                         '<img loading="lazy" src="%s" alt=""><span>%s · %s</span><em>%s</em></a>'
-                         % (data_q, to_uri(r["path"]), src, esc(r["source"]), ts, snip))
+                         '<img loading="lazy" src="%s" alt="">%s'
+                         '<span>%s %s · %s</span><em>%s</em></a>'
+                         % (data_q, to_uri(r["path"]), src, badge, label, esc(r["source"]), ts, snip))
         parts.append("</div>")
 
     parts.append("<script>const q=document.getElementById('q'),em=document.getElementById('empty');"
@@ -264,9 +327,9 @@ def build(install, out, thumb_width, do_ocr, langs, extra_dirs):
     srcs = defaultdict(int)
     for r in rows:
         srcs[r["source"]] += 1
-    print("ok: %d 张 / %d 组 (OCR=%s) 来源=%s -> %s"
-          % (len(rows), len(groups), "on" if do_ocr else "off",
-             dict(srcs), os.path.join(out, "index.html")))
+    print("ok: %d 图 / %d 视频 / %d 组 (OCR=%s, ffmpeg=%s) 来源=%s -> %s"
+          % (len(rows) - nvid, nvid, len(groups), "on" if do_ocr else "off",
+             "yes" if ffmpeg else "no", dict(srcs), os.path.join(out, "index.html")))
     print("DB:", dbp)
 
 
@@ -278,16 +341,16 @@ def find(dbp, query):
     cur = conn.cursor()
     like = "%" + query + "%"
     cur.execute(
-        "SELECT source, game, path, ocr_text FROM screenshots "
+        "SELECT kind, source, game, path, ocr_text FROM media "
         "WHERE game LIKE ? OR ocr_text LIKE ? OR source LIKE ? ORDER BY mtime DESC",
         (like, like, like),
     )
     rows = cur.fetchall()
     conn.close()
-    print("匹配 %d 张：" % len(rows))
-    for source, game, path, text in rows:
-        snip = (text or "").replace("\n", " ")[:60]
-        print("  [%s / %s] %s | %s" % (source, game, path, snip))
+    print("匹配 %d 项：" % len(rows))
+    for kind, source, game, path, text in rows:
+        snip = (text or "").replace("\n", " ")[:50]
+        print("  [%s/%s/%s] %s | %s" % (kind, source, game, path, snip))
 
 
 def main():
@@ -297,7 +360,7 @@ def main():
     ap.add_argument("--thumb-width", type=int, default=400)
     ap.add_argument("--ocr", action="store_true")
     ap.add_argument("--langs", default="zh-Hans-CN,ja")
-    ap.add_argument("--extra-dir", action="append", default=[], help="额外截图目录（可多次）")
+    ap.add_argument("--extra-dir", action="append", default=[])
     ap.add_argument("--find", default="")
     args = ap.parse_args()
 

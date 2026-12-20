@@ -10,6 +10,7 @@
 param(
     [string]$Out = "gallery",
     [string]$Install = "",
+    [string[]]$ExtraDir = @(),
     [switch]$Ocr
 )
 $ErrorActionPreference = 'Continue'
