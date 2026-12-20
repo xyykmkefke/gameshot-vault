@@ -1,0 +1,25 @@
+# 依赖
+node_modules/
+/dist/
+
+# Rust / Tauri 构建产物
+/target/
+src-tauri/target/
+
+# 本地数据 / 缓存
+*.local.*
+scratch/
+*.db-journal
+
+# 环境变量
+.env
+.env.local
+
+# Windows
+Thumbs.db
+Desktop.ini
+
+# IDE / 编辑器
+.vscode/
+.idea/
+*.swp
