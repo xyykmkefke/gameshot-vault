@@ -37,7 +37,7 @@ app/             桌面外壳（pywebview）
 src/             引擎源码（gameshot.py）
 scripts/         构建 / 探针脚本（kebab-case .ps1 + .py）
 assets/          资源目录（synthetic 合成样本为探针生成物，已 gitignore）
-tests/           预留；当前无自动化测试
+tests/           pytest 离线测试（31 项，不依赖 Windows OCR 语言包 / 真实 Steam）
 ```
 
 ## 里程碑
@@ -61,6 +61,24 @@ powershell -File scripts\build-gallery.ps1 -Ocr   # 扫描+OCR+生成相册 gall
 powershell -File scripts\run-gameshot.ps1          # 桌面外壳（需 pip install pywebview）
 powershell -File scripts\package.ps1               # 打包单 exe（PyInstaller）
 ```
+
+## 测试
+
+```bash
+pip install pytest pillow
+python -m pytest
+```
+
+离线纯逻辑测试 31 项（`tests/`）：Steam `libraryfolders.vdf` / `appmanifest` 解析、760 截图与 clips 收集、`gamerecordings` appid 归属、自定义目录采集、`to_uri`、`build()` 建库 + 缩略图 + HTML 转义、`find()` 搜索、OCR 探针的归一化 / 2-gram / 编辑距离口径。不调用 WinRT OCR、不依赖真实 Steam 目录与本机语言包；CI 见 `.github/workflows/ci.yml`。
+
+## 测试
+
+```bash
+pip install pytest pillow
+python -m pytest
+```
+
+离线纯逻辑测试 31 项（`tests/`）：Steam `libraryfolders.vdf` / `appmanifest` 解析、760 截图与 clips 收集、`gamerecordings` appid 归属、自定义目录采集、`to_uri`、`build()` 建库 + 缩略图 + HTML 转义、`find()` 搜索、OCR 探针的归一化 / 2-gram / 编辑距离口径。不调用 WinRT OCR、不依赖真实 Steam 目录与本机语言包；CI 见 `.github/workflows/ci.yml`。
 
 ## 发布
 

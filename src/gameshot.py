@@ -166,8 +166,12 @@ def steam_media(install, names):
         if os.path.isdir(gr):
             for f in glob.glob(os.path.join(gr, "**", "*"), recursive=True):
                 if f.lower().endswith(VIDEO_EXT) and os.path.isfile(f):
-                    m = re.search(r"[\\/](\d{3,})[\\/]", f)
-                    appid = m.group(1) if m else "0"
+                    # appid 取 gamerecordings 之下的第一个纯数字目录段。
+                    # 旧写法对整条路径做 re.search，先撞上 userdata/<accountid>/ 的账号 ID（8 位数字），
+                    # 所有 Game Recordings 都被归到 "App <账号ID>" 而不是真实游戏。
+                    rel = os.path.relpath(f, gr).replace("\\", "/").split("/")
+                    appid = next((seg for seg in rel[:-1]
+                                  if seg.isdigit() and len(seg) >= 3), "0")
                     items.append({"source": "Steam", "appid": appid,
                                   "game": game_of(appid), "path": f})
     return items
