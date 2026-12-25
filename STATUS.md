@@ -1,6 +1,6 @@
 - 状态：已收尾 · 已封存（2026-12-21）
 - 创建日期：2026-12-20
-- 最后更新：2026-12-25（本地复现 release.yml 打包：PyInstaller 命令产出 `gameshot-vault.exe` **37,413,332 字节**、`--help` 正常；release.yml 打包步骤已离线实证，Actions 编排与 softprops 上传仍待打 tag 首验，本轮不发版）
+- 最后更新：2026-12-25（**release.yml 首次真跑成功**：打 tag `v0.1.1` 触发 Release 工作流 run `51790448567` → 成功构建并发布 Release `v0.1.1`，附件 `gameshot-vault.exe` **28,309,372 字节**；CI 环境 winsdk/PyInstaller 与本地演练 37,413,332 B 不同属正常；打包 + softprops 上传全链路已验证）
 - 一句话说明：把 Steam / Xbox / NVIDIA / 自定义目录的游戏截图与 Clips 统一归档为封面相册，并用离线 OCR（Windows.Media.Ocr）按台词 / 画面文字搜图的 Windows 单机工具。
 - 归档原因：M0–M5 完成并发布 v0.1.0，功能闭环后暂时封存；真实游戏花体字 OCR 命中率未量化，作为已知限制留档。
 
@@ -11,7 +11,7 @@
 - 验证：
   - M0 合成样本基线：整体 CER 0.086、2-gram 召回 0.911、单张召回 ≥0.9 占比 87.5%（`docs/M0-ocr-probe.md`、`docs/research/m0-ocr-report.json`）
   - 验证手段为脚本 + 人工（`scripts/build-gallery.ps1`、`scripts/ocr-probe.ps1`）
-  - ~~**无自动化测试**（`tests/` 为空）~~ → 2026-12-25 已补 pytest 离线测试 31 项 + `ci.yml`（见下节）；`.github/workflows/release.yml` 在 tag 之后才加入，Actions 无运行记录 → 仍**未经验证**（v0.1.0 的 exe 为本地打包后发布）
+  - ~~**无自动化测试**（`tests/` 为空）~~ → 2026-12-25 已补 pytest 离线测试 31 项 + `ci.yml`（见下节）；`.github/workflows/release.yml` 已于 2026-12-25 打 tag `v0.1.1` **首次真跑成功**（Release 附件 `gameshot-vault.exe` 28,309,372 字节，run `51790448567`）
 
 ## 已知限制与后续方向
 
@@ -27,7 +27,7 @@
 - **测试暴露并修复的真实 bug**：`steam_media()` 的 `gamerecordings` 分支对整条路径 `re.search(r"[\\/](\d{3,})[\\/]")`，先命中 `userdata/<accountid>/` 的账号 ID（8 位），导致**所有 Steam Game Recordings 被归到 `App <账号ID>` 而不是真实游戏**（封面、分组、搜索全部错组）。改为取 `gamerecordings` 之下第一个纯数字目录段。
 - **未覆盖（需 Windows 专有依赖，故意不测）**：WinRT OCR（`_ocr_one` / `_ocr_all`，需 `winsdk` + 系统语言包）、ffmpeg 抽帧（`video_poster`）、`sgdb_cover` 网络调用、`steam_install()` 注册表探测、`app/gameshot_app.py`（pywebview 桌面外壳）。
 - **门禁**：本机 `python -m pytest` → **31 passed**（Python 3.13，约 1 s）；CI 见 PR 结果。
-- **`release.yml`**：仍未首次运行验证；本轮不 tag、不发 Release。打下一个版本 tag 时 `release.yml` 与 `ci.yml` 都会跑，届时如实记录结果。
+- **`release.yml`**：已于 2026-12-25 打 tag `v0.1.1` **首次真跑成功**（run `51790448567`：tag → windows-latest PyInstaller → softprops 上传），Release `v0.1.1` 附件 `gameshot-vault.exe` 28,309,372 字节；打包 + 上传链路验证通过。
 
 ## 当前状态（2026-12-25 补测试门禁）
 
@@ -37,4 +37,4 @@
 - **测试暴露并修复的真实 bug**：`steam_media()` 的 `gamerecordings` 分支对整条路径 `re.search(r"[\\/](\d{3,})[\\/]")`，先命中 `userdata/<accountid>/` 的账号 ID（8 位），导致**所有 Steam Game Recordings 被归到 `App <账号ID>` 而不是真实游戏**（封面、分组、搜索全部错组）。改为取 `gamerecordings` 之下第一个纯数字目录段。
 - **未覆盖（需 Windows 专有依赖，故意不测）**：WinRT OCR（`_ocr_one` / `_ocr_all`，需 `winsdk` + 系统语言包）、ffmpeg 抽帧（`video_poster`）、`sgdb_cover` 网络调用、`steam_install()` 注册表探测、`app/gameshot_app.py`（pywebview 桌面外壳）。
 - **门禁**：本机 `python -m pytest` → **31 passed**（Python 3.13，约 1 s）；CI 见 PR 结果。
-- **`release.yml`**：仍未首次运行验证；本轮不 tag、不发 Release。打下一个版本 tag 时 `release.yml` 与 `ci.yml` 都会跑，届时如实记录结果。
+- **`release.yml`**：已于 2026-12-25 打 tag `v0.1.1` **首次真跑成功**（run `51790448567`：tag → windows-latest PyInstaller → softprops 上传），Release `v0.1.1` 附件 `gameshot-vault.exe` 28,309,372 字节；打包 + 上传链路验证通过。
