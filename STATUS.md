@@ -1,6 +1,6 @@
 - 状态：已收尾 · 已封存（2026-12-21）
 - 创建日期：2026-12-20
-- 最后更新：2026-12-25（补 pytest 离线测试 31 项 + CI 工作流；测试暴露并修复 `gamerecordings` appid 归属 bug）
+- 最后更新：2026-12-25（本地复现 release.yml 打包：PyInstaller 命令产出 `gameshot-vault.exe` **37,413,332 字节**、`--help` 正常；release.yml 打包步骤已离线实证，Actions 编排与 softprops 上传仍待打 tag 首验，本轮不发版）
 - 一句话说明：把 Steam / Xbox / NVIDIA / 自定义目录的游戏截图与 Clips 统一归档为封面相册，并用离线 OCR（Windows.Media.Ocr）按台词 / 画面文字搜图的 Windows 单机工具。
 - 归档原因：M0–M5 完成并发布 v0.1.0，功能闭环后暂时封存；真实游戏花体字 OCR 命中率未量化，作为已知限制留档。
 
