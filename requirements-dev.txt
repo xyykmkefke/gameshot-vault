@@ -1,0 +1,5 @@
+# 测试依赖（开发 / 本机全量跑用；CI 的 ci.yml 另行只用 pytest + pillow）
+pytest
+pillow
+imageio-ffmpeg                       # video_poster 抽帧测试用的静态 ffmpeg 二进制
+winsdk; sys_platform == "win32"      # WinRT OCR 真机测试（仅 Windows）
